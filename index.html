@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SHEIN Product Scraper — by Steve Gates</title>
+  <meta name="description" content="Extract price, brand, seller, origin and shipping dates from any SHEIN product page instantly — paste directly into Excel with one click."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="icon" type="image/png" sizes="16x16"  href="icon_16.png">
+  <link rel="icon" type="image/png" sizes="32x32"  href="icon_32.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="icon_128.png">
+  <style>
+    :root {
+      --pink:    #FF3A6E;
+      --pink-lt: #FF6B95;
+      --pink-dk: #D4204F;
+      --pink-glo:rgba(255,58,110,0.18);
+      --pink-dim:rgba(255,58,110,0.10);
+      --pink-bd: rgba(255,58,110,0.25);
+      --bg:      #07080d;
+      --bg2:     #0c0d14;
+      --bg3:     #11121b;
+      --bg4:     #171828;
+      --border:  rgba(255,255,255,0.07);
+      --bord-lt: rgba(255,255,255,0.12);
+      --text:    #eeeef5;
+      --muted:   #7678a0;
+      --subtle:  #4a4c68;
+      --green:   #22c55e;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+    body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");opacity:0.018;pointer-events:none;z-index:1000}
+
+    /* NAV */
+    nav{position:fixed;top:0;left:0;right:0;z-index:900;display:flex;align-items:center;justify-content:space-between;padding:0 40px;height:60px;background:rgba(7,8,13,0.88);backdrop-filter:blur(22px);border-bottom:1px solid var(--border);transition:background .3s}
+    .nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+    .nav-logo-icon{width:30px;height:30px;border-radius:8px;overflow:hidden}
+    .nav-logo-icon img{width:100%;height:100%;display:block}
+    .nav-logo-text{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--text);letter-spacing:-.3px}
+    .nav-links{display:flex;align-items:center;gap:28px;list-style:none}
+    .nav-links a{color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;transition:color .2s}
+    .nav-links a:hover{color:var(--text)}
+    .nav-cta{background:linear-gradient(135deg,var(--pink),var(--pink-lt))!important;color:#fff!important;padding:7px 16px;border-radius:7px;font-weight:600!important;font-size:12.5px!important;box-shadow:0 2px 14px var(--pink-glo);transition:box-shadow .2s,transform .2s!important}
+    .nav-cta:hover{box-shadow:0 4px 22px rgba(255,58,110,0.38)!important;transform:translateY(-1px)!important}
+
+    /* HERO */
+    .hero{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:80px 80px 60px;position:relative;overflow:hidden}
+    .hero::before{content:'';position:absolute;top:-10%;left:-5%;width:65%;height:80%;background:radial-gradient(ellipse at 30% 40%,rgba(255,58,110,.09) 0%,transparent 65%);pointer-events:none}
+    .hero::after{content:'';position:absolute;bottom:-20%;right:0;width:55%;height:70%;background:radial-gradient(ellipse at 70% 60%,rgba(255,58,110,.05) 0%,transparent 60%);pointer-events:none}
+
+    /* speed lines */
+    .hero-lines{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+    .hero-lines span{position:absolute;left:0;height:1px;background:linear-gradient(90deg,transparent 0%,rgba(255,58,110,.16) 40%,transparent 100%);animation:speedLine 2.4s ease-out infinite;opacity:0}
+    .hero-lines span:nth-child(1){top:18%;width:68%;animation-delay:0s;animation-duration:2.1s}
+    .hero-lines span:nth-child(2){top:31%;width:52%;animation-delay:.5s;animation-duration:2.6s}
+    .hero-lines span:nth-child(3){top:46%;width:82%;animation-delay:.9s;animation-duration:1.9s}
+    .hero-lines span:nth-child(4){top:59%;width:44%;animation-delay:1.3s;animation-duration:2.8s}
+    .hero-lines span:nth-child(5){top:72%;width:66%;animation-delay:.3s;animation-duration:2.3s}
+    .hero-lines span:nth-child(6){top:85%;width:38%;animation-delay:1.7s;animation-duration:3s}
+    .hero-lines span:nth-child(7){top:24%;width:90%;animation-delay:.7s;animation-duration:2s}
+    .hero-lines span:nth-child(8){top:65%;width:55%;animation-delay:1.1s;animation-duration:2.5s}
+    @keyframes speedLine{0%{transform:translateX(-100%);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateX(115%);opacity:0}}
+
+    .hero-watermark{position:absolute;right:-20px;top:50%;transform:translateY(-50%);font-family:'Syne',sans-serif;font-size:480px;font-weight:800;color:rgba(255,58,110,.04);line-height:1;pointer-events:none;user-select:none}
+
+    .hero-left{position:relative;z-index:2}
+    .hero-kicker{display:inline-flex;align-items:center;gap:7px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;color:var(--pink-lt);background:rgba(255,58,110,.08);border:1px solid var(--pink-bd);padding:5px 13px;border-radius:100px;margin-bottom:28px;letter-spacing:.4px;animation:fadeUp .5s ease both;box-shadow:0 0 18px rgba(255,58,110,.07)}
+    .kicker-dot{width:5px;height:5px;border-radius:50%;background:var(--pink);animation:blip 1.6s ease-in-out infinite}
+    @keyframes blip{0%,100%{opacity:1}50%{opacity:.2}}
+
+    .hero-title{font-family:'Syne',sans-serif;font-size:clamp(50px,7vw,88px);font-weight:800;line-height:.95;letter-spacing:-4px;margin-bottom:24px;animation:fadeUp .6s .1s ease both}
+    .hero-title em{font-style:normal;color:var(--pink-lt)}
+    .hero-title .ul{position:relative;display:inline-block}
+    .hero-title .ul::after{content:'';position:absolute;left:0;right:0;bottom:5px;height:4px;background:linear-gradient(90deg,var(--pink),var(--pink-lt));border-radius:3px;transform:scaleX(0);transform-origin:left;animation:drawLine .7s .8s cubic-bezier(.22,1,.36,1) forwards;box-shadow:0 0 12px var(--pink-glo)}
+    @keyframes drawLine{to{transform:scaleX(1)}}
+
+    .hero-sub{font-size:17px;color:var(--muted);max-width:440px;font-weight:400;line-height:1.65;margin-bottom:40px;animation:fadeUp .6s .2s ease both}
+    .hero-sub strong{color:var(--text);font-weight:600}
+
+    .hero-buttons{display:flex;gap:10px;animation:fadeUp .6s .3s ease both}
+    .btn-primary{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--pink),var(--pink-lt));color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 24px;border-radius:9px;transition:transform .25s,box-shadow .25s;box-shadow:0 4px 22px var(--pink-glo)}
+    .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(255,58,110,.38)}
+    .btn-ghost{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);color:var(--text);text-decoration:none;font-weight:500;font-size:14px;padding:12px 22px;border-radius:9px;border:1.5px solid var(--bord-lt);transition:background .2s,border-color .2s,transform .2s}
+    .btn-ghost:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);transform:translateY(-1px)}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+    /* POPUP MOCKUP */
+    .hero-right{display:flex;align-items:center;justify-content:center;position:relative;z-index:2;animation:fadeUp .9s .4s ease both}
+    .mockup-wrap{position:relative}
+    .mockup-wrap::before{content:'';position:absolute;inset:20px -10px -30px 10px;background:radial-gradient(ellipse,rgba(255,58,110,.20) 0%,transparent 70%);filter:blur(28px);pointer-events:none;animation:glowPulse 3s ease-in-out infinite}
+    @keyframes glowPulse{0%,100%{opacity:.7}50%{opacity:1}}
+
+    .popup-mockup{width:300px;background:#080910;border-radius:14px;border:1px solid rgba(255,255,255,.10);overflow:hidden;box-shadow:0 40px 80px rgba(0,0,0,.6),0 4px 16px rgba(0,0,0,.4)}
+
+    .pm-hdr{padding:12px 14px;display:flex;align-items:center;gap:9px;border-bottom:1px solid rgba(255,255,255,.07);background:linear-gradient(135deg,var(--pink),var(--pink-lt))}
+    .pm-hdr-icon{width:28px;height:28px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+    .pm-hdr-text{flex:1}
+    .pm-hdr-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:#fff}
+    .pm-hdr-sub{font-size:9.5px;color:rgba(255,255,255,.7);margin-top:1px}
+    .pm-hdr-badge{font-family:'JetBrains Mono',monospace;font-size:8.5px;background:rgba(255,255,255,.18);color:rgba(255,255,255,.9);padding:2px 6px;border-radius:4px}
+
+    .pm-hint{padding:8px 12px;font-size:9px;background:rgba(255,58,110,.10);border-bottom:1px solid rgba(255,58,110,.15);color:rgba(255,255,255,.6);font-family:'JetBrains Mono',monospace}
+    .pm-hint b{color:var(--pink-lt)}
+
+    .pm-fields{padding:9px 10px 7px;display:flex;flex-direction:column;gap:3px}
+    .pm-field{display:flex;flex-direction:column;gap:2px;padding:5px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.05)}
+    .pm-field.is-price{background:rgba(255,58,110,.08);border-color:rgba(255,58,110,.20);margin-bottom:3px}
+    .pm-field.loaded{background:rgba(34,197,94,.05);border-color:rgba(34,197,94,.15)}
+    .pm-flabel{font-size:8px;font-weight:600;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:.7px;font-family:'JetBrains Mono',monospace}
+    .pm-fval{font-size:10.5px;color:#e4e4ee;font-family:'JetBrains Mono',monospace}
+    .pm-field.is-price .pm-fval{font-size:18px;font-weight:700;color:var(--pink-lt);font-family:'Syne',sans-serif;letter-spacing:-.4px}
+    .pm-two{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+
+    .pm-footer{padding:8px 10px 10px;display:flex;gap:6px;border-top:1px solid rgba(255,255,255,.06)}
+    .pm-btn{flex:1;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:4px;font-family:'Inter',sans-serif;font-size:10.5px;font-weight:600}
+    .pm-btn.scrape{background:linear-gradient(135deg,var(--pink),var(--pink-lt));color:#fff;box-shadow:0 2px 8px var(--pink-glo)}
+    .pm-btn.copy{background:rgba(255,255,255,.06);color:#e4e4ee;border:1px solid rgba(255,255,255,.09)}
+
+    .badge-float{position:absolute;background:var(--bg3);border:1px solid var(--bord-lt);border-radius:100px;padding:6px 14px;display:flex;align-items:center;gap:7px;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--text)}
+    .badge-float.top{top:-14px;right:-20px}
+    .badge-float.bot{bottom:-14px;left:-20px}
+    .badge-float .acc{color:var(--pink-lt)}
+
+    /* STATS */
+    .stats-strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);display:grid;grid-template-columns:repeat(4,1fr)}
+    .stat-item{padding:36px 20px;text-align:center;border-right:1px solid var(--border);position:relative;overflow:hidden;transition:background .25s}
+    .stat-item:hover{background:var(--bg3)}
+    .stat-item::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:28px;height:2px;background:var(--pink);border-radius:2px 2px 0 0;box-shadow:0 0 8px var(--pink-glo)}
+    .stat-item:last-child{border-right:none}
+    .stat-num{font-family:'Syne',sans-serif;font-size:48px;font-weight:800;color:var(--text);line-height:1;letter-spacing:-3px}
+    .stat-num b{color:var(--pink-lt);font-weight:inherit}
+    .stat-label{font-size:12.5px;color:var(--muted);margin-top:6px}
+
+    /* SECTIONS */
+    .section{max-width:1060px;margin:0 auto;padding:96px 24px}
+    .section-tag{display:inline-flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:500;color:var(--pink-lt);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px}
+    .section-tag::before{content:'—';color:var(--pink-dk)}
+    .section-title{font-family:'Syne',sans-serif;font-size:clamp(34px,5vw,54px);font-weight:800;letter-spacing:-2.5px;line-height:1.02;margin-bottom:16px;color:var(--text)}
+    .section-body{font-size:16px;color:var(--muted);max-width:500px;line-height:1.7}
+
+    /* FEATURES */
+    .features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-top:52px}
+    .feature-card{background:var(--bg2);padding:32px 28px;position:relative;transition:background .25s}
+    .feature-card:hover{background:var(--bg3)}
+    .fc-bar{position:absolute;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--pink),var(--pink-lt));transition:width .4s ease;box-shadow:0 0 8px var(--pink-glo)}
+    .feature-card:hover .fc-bar{width:100%}
+    .feature-icon{font-size:18px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;width:42px;height:42px;background:rgba(255,58,110,.09);border-radius:10px;border:1px solid var(--pink-bd);transition:box-shadow .2s}
+    .feature-card:hover .feature-icon{box-shadow:0 0 16px rgba(255,58,110,.2)}
+    .feature-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:8px;letter-spacing:-.3px;color:var(--text)}
+    .feature-desc{font-size:13px;color:var(--muted);line-height:1.7}
+
+    /* DATA FIELDS */
+    .fields-table{width:100%;border-collapse:collapse;margin-top:52px}
+    .fields-table th{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;padding:10px 16px;border-bottom:1px solid var(--border);text-align:left;background:var(--bg2)}
+    .fields-table td{padding:14px 16px;font-size:13.5px;border-bottom:1px solid var(--border);vertical-align:top}
+    .fields-table tr:last-child td{border-bottom:none}
+    .fields-table tr{transition:background .15s}
+    .fields-table tr:hover td{background:var(--bg2)}
+    .field-name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--text)}
+    .field-icon{font-size:16px;margin-right:6px}
+    .field-example{font-family:'JetBrains Mono',monospace;font-size:11px;background:var(--bg3);border:1px solid var(--border);padding:2px 8px;border-radius:4px;display:inline-block;margin-top:4px;color:var(--pink-lt)}
+    .field-desc{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+    .col-order-box{margin-top:52px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:28px}
+    .col-order-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:14px;color:var(--text)}
+    .col-order-cells{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .col-cell{font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text)}
+    .col-cell.active{background:rgba(255,58,110,.10);border-color:var(--pink-bd);color:var(--pink-lt)}
+    .col-cell.blank{color:var(--subtle);border-style:dashed}
+    .col-sep{color:var(--subtle);font-size:14px}
+
+    /* DOMAINS */
+    .domains-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:40px}
+    .domain-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;transition:border-color .2s,background .2s}
+    .domain-card:hover{border-color:var(--pink-bd);background:var(--bg3)}
+    .domain-flag{font-size:22px;margin-bottom:6px}
+    .domain-name{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--pink-lt)}
+    .domain-country{font-size:12px;color:var(--muted);margin-top:2px}
+
+    /* HOW IT WORKS */
+    .how-wrap{background:var(--text);padding:100px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);position:relative;overflow:hidden}
+    .how-wrap::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:600px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,58,110,.5),transparent)}
+    .how-inner{max-width:680px;margin:0 auto;padding:0 24px}
+    .how-inner .section-tag{color:var(--pink-dk)}
+    .how-inner .section-title{color:var(--bg)}
+    .how-inner .section-body{color:rgba(7,8,13,.6)}
+    .steps{margin-top:52px;display:flex;flex-direction:column}
+    .step{display:grid;grid-template-columns:46px 1fr;gap:20px;padding:28px 0;border-bottom:1px solid rgba(7,8,13,.12);opacity:0;transform:translateY(16px);transition:opacity .55s,transform .55s}
+    .step.visible{opacity:1;transform:translateY(0)}
+    .step:last-child{border-bottom:none}
+    .step-num{width:40px;height:40px;border:1.5px solid rgba(255,58,110,.35);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--pink-dk);background:rgba(255,58,110,.07)}
+    .step-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--bg);letter-spacing:-.4px;margin-bottom:7px}
+    .step-desc{font-size:14px;color:rgba(7,8,13,.6);line-height:1.65}
+    .step-code{margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;background:rgba(255,58,110,.08);border:1px solid rgba(255,58,110,.2);border-radius:6px;padding:8px 13px;color:var(--pink-dk);display:inline-block}
+
+    /* INSTALL */
+    .install-wrap{background:var(--bg2);padding:100px 0;border-top:1px solid var(--border)}
+    .install-inner{max-width:860px;margin:0 auto;padding:0 24px}
+    .browser-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:48px}
+    .browser-card{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:28px 26px;text-decoration:none;display:block;transition:border-color .25s,transform .25s,box-shadow .25s;position:relative;overflow:hidden}
+    .browser-card::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,58,110,.05) 0%,transparent 60%);opacity:0;transition:opacity .25s}
+    .browser-card:hover{border-color:var(--pink-bd);transform:translateY(-3px);box-shadow:0 12px 36px rgba(255,58,110,.12)}
+    .browser-card:hover::after{opacity:1}
+    .browser-emoji{font-size:30px;margin-bottom:13px}
+    .browser-name{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.5px;margin-bottom:6px;color:var(--text)}
+    .browser-desc{font-size:13px;color:var(--muted);line-height:1.6}
+    .browser-arrow{margin-top:16px;color:var(--pink-lt);font-size:18px;font-weight:600;transition:transform .2s;display:inline-block}
+    .browser-card:hover .browser-arrow{transform:translateX(5px)}
+    .manual-box{margin-top:24px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:28px}
+    .manual-box h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;margin-bottom:12px;color:var(--text)}
+    .manual-box ol{padding-left:20px;display:flex;flex-direction:column;gap:8px}
+    .manual-box li{font-size:13.5px;color:var(--muted);line-height:1.6}
+    .manual-box li strong{color:var(--text)}
+    code{font-family:'JetBrains Mono',monospace;font-size:.88em;color:var(--pink-lt);background:rgba(255,58,110,.09);padding:2px 6px;border-radius:4px;border:1px solid var(--pink-bd)}
+
+    /* FOOTER */
+    footer{border-top:1px solid var(--border);padding:40px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;background:var(--bg)}
+    .footer-left{display:flex;align-items:center;gap:10px}
+    .footer-icon{width:24px;height:24px;border-radius:6px;overflow:hidden}
+    .footer-icon img{width:100%;height:100%;display:block}
+    .footer-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:var(--text)}
+    .footer-logo span{color:var(--pink-lt)}
+    .footer-byline{font-size:12px;color:var(--subtle);margin-top:3px}
+    .footer-right{text-align:right}
+    .footer-right a{color:var(--pink-lt);text-decoration:none;font-size:13px;font-weight:500;transition:color .2s}
+    .footer-right a:hover{color:#fff}
+    .footer-right p{font-size:11.5px;color:var(--subtle);margin-top:4px}
+
+    /* REVEAL */
+    .reveal{opacity:0;transform:translateY(24px);transition:opacity .65s ease,transform .65s ease}
+    .reveal.visible{opacity:1;transform:translateY(0)}
+
+    /* RESPONSIVE */
+    @media(max-width:900px){
+      .hero{grid-template-columns:1fr;text-align:center;padding:100px 24px 60px}
+      .hero-sub{margin:0 auto 40px}
+      .hero-buttons{justify-content:center}
+      .hero-right{margin-top:52px}
+      .hero-lines,.hero-watermark{display:none}
+      .features-grid{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:640px){
+      nav{padding:0 20px}
+      .nav-links{display:none}
+      .stats-strip{grid-template-columns:1fr 1fr}
+      .stat-item:nth-child(2){border-right:none}
+      .stat-item:nth-child(3){border-top:1px solid var(--border);border-right:1px solid var(--border)}
+      .stat-item:nth-child(4){border-top:1px solid var(--border)}
+      .features-grid{grid-template-columns:1fr}
+      .browser-grid{grid-template-columns:1fr}
+      footer{flex-direction:column}
+      .footer-right{text-align:left}
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="mainNav">
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon"><img src="icon_32.png" alt="SHEIN Scraper icon"></div>
+    <span class="nav-logo-text">SHEIN Scraper</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#data">Fields</a></li>
+    <li><a href="#domains">Domains</a></li>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#install">Install</a></li>
+    <li><a href="https://github.com/Stevegates24/shein-scraper/archive/refs/heads/main.zip" class="nav-cta">↓ Download</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-lines"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="hero-watermark">S</div>
+
+  <div class="hero-left">
+    <div class="hero-kicker"><div class="kicker-dot"></div>v1.0 — Chrome &amp; Firefox — All SHEIN regions</div>
+    <h1 class="hero-title">Scrape <em>SHEIN</em>.<br><span class="ul">Paste</span> fast.</h1>
+    <p class="hero-sub">Extract price, brand, seller, origin and shipping dates from any SHEIN product page. <strong>One click. Paste directly into Excel.</strong></p>
+    <div class="hero-buttons">
+      <a href="#install" class="btn-primary">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Install Free
+      </a>
+      <a href="https://github.com/Stevegates24/shein-scraper" class="btn-ghost">
+        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+
+  <!-- POPUP MOCKUP -->
+  <div class="hero-right">
+    <div class="mockup-wrap">
+      <div class="badge-float top"><span>⚡</span><span>One click to <span class="acc">scrape</span></span></div>
+      <div class="popup-mockup">
+        <div class="pm-hdr">
+          <div class="pm-hdr-icon">🛍️</div>
+          <div class="pm-hdr-text">
+            <div class="pm-hdr-title">SHEIN Product Scraper</div>
+            <div class="pm-hdr-sub">Extract product data → paste in Excel</div>
+          </div>
+          <span class="pm-hdr-badge">v1.0</span>
+        </div>
+        <div class="pm-hint">📋 <b>Price</b> · Brand · Seller · Warehouse · FFO · Start · End</div>
+        <div class="pm-fields">
+          <div class="pm-field is-price">
+            <span class="pm-flabel">💰 SHEIN Price</span>
+            <span class="pm-fval">15.49</span>
+          </div>
+          <div class="pm-two">
+            <div class="pm-field loaded"><span class="pm-flabel">🏷️ Brand</span><span class="pm-fval">OTTIMOZO</span></div>
+            <div class="pm-field loaded"><span class="pm-flabel">🏪 Seller</span><span class="pm-fval">SHEIN</span></div>
+          </div>
+          <div class="pm-two">
+            <div class="pm-field loaded"><span class="pm-flabel">📦 Warehouse</span><span class="pm-fval">Local</span></div>
+            <div class="pm-field loaded"><span class="pm-flabel">🌏 FFO</span><span class="pm-fval">SHEIN</span></div>
+          </div>
+          <div class="pm-two">
+            <div class="pm-field loaded"><span class="pm-flabel">📅 Start</span><span class="pm-fval">05/22/2025</span></div>
+            <div class="pm-field loaded"><span class="pm-flabel">📅 End</span><span class="pm-fval">05/28/2025</span></div>
+          </div>
+        </div>
+        <div class="pm-footer">
+          <div class="pm-btn scrape">
+            <svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="5"/><path d="m13 13-2.5-2.5"/></svg>
+            Scrape Page
+          </div>
+          <div class="pm-btn copy">
+            <svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10 5.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1.5"/></svg>
+            Copy for Excel
+          </div>
+        </div>
+      </div>
+      <div class="badge-float bot"><span>📊</span><span>Pastes into <span class="acc">Excel instantly</span></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-strip">
+  <div class="stat-item"><div class="stat-num"><b>7</b></div><div class="stat-label">Fields extracted</div></div>
+  <div class="stat-item"><div class="stat-num"><b>1</b></div><div class="stat-label">Click to copy</div></div>
+  <div class="stat-item"><div class="stat-num"><b>13+</b></div><div class="stat-label">SHEIN domains</div></div>
+  <div class="stat-item"><div class="stat-num"><b>2</b></div><div class="stat-label">Browsers supported</div></div>
+</div>
+
+<!-- FEATURES -->
+<div class="section reveal" id="features">
+  <div class="section-tag">Features</div>
+  <h2 class="section-title">Everything you need.<br>Nothing you don't.</h2>
+  <p class="section-body">Built for sourcing teams who work with SHEIN every day. Scrape, copy, paste — done.</p>
+  <div class="features-grid">
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">⚡</div><div class="feature-title">One-click scrape</div><div class="feature-desc">Hit Scrape Page and all 7 fields are extracted instantly. No configuration, no setup, no waiting.</div></div>
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">📊</div><div class="feature-title">Excel-ready output</div><div class="feature-desc">Copy for Excel puts all fields in your clipboard as tab-separated text — paste straight into your spreadsheet, columns aligned perfectly.</div></div>
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">🌍</div><div class="feature-title">All SHEIN regions</div><div class="feature-desc">Works on shein.com, shein.co.uk, shein.de, shein.fr and 10+ other regional domains. Same extension, everywhere.</div></div>
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">📅</div><div class="feature-title">Auto date conversion</div><div class="feature-desc">Shipping dates like "May 22 - May 28" are automatically converted to MM/DD/YYYY format for Excel compatibility.</div></div>
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">🏠</div><div class="feature-title">Local vs Non Local</div><div class="feature-desc">Automatically detects whether the product ships from a local warehouse or internationally and labels it accordingly.</div></div>
+    <div class="feature-card"><div class="fc-bar"></div><div class="feature-icon">🛡️</div><div class="feature-title">Zero data collected</div><div class="feature-desc">Runs entirely in your browser. No servers, no accounts, no analytics. Your product research stays yours.</div></div>
+  </div>
+</div>
+
+<!-- DATA FIELDS -->
+<div style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:100px 0" id="data">
+  <div class="section" style="padding-top:0;padding-bottom:0">
+    <div class="reveal">
+      <div class="section-tag">Data Fields</div>
+      <h2 class="section-title">Seven fields.<br>One paste.</h2>
+      <p class="section-body">Every scrape extracts all seven fields and formats them to match your Excel column order.</p>
+    </div>
+    <div class="reveal">
+      <table class="fields-table">
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Example output</th>
+            <th>How it's found</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">💰</span>Price</div></td>
+            <td><code>15.49</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">Number only — currency symbol stripped. Takes sale price, skips MRP (crossed-out) value.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">🏷️</span>Brand</div></td>
+            <td><code>OTTIMOZO</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">Store/brand name from the "About Store" section. Falls back to "Sold by Business Trader" label.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">🏪</span>Seller</div></td>
+            <td><code>SHEIN</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">"Sold by Business Trader: X" legal seller, or "Ships from X" text. Defaults to SHEIN.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">📦</span>Warehouse</div></td>
+            <td><code>Local</code> or <code>Non Local</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">Detected from shipping origin vs user's region, delivery speed, or "Ships from" country match.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">🌏</span>FFO (Origin)</div></td>
+            <td><code>SHEIN</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">"Ships from X", "Made in X" or "Country of Origin" from product details. Falls back to NA.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">📅</span>Shipping Start</div></td>
+            <td><code>05/22/2025</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">"Est. Delivery: May 22 - May 28" parsed and converted to MM/DD/YYYY.</td>
+          </tr>
+          <tr>
+            <td><div class="field-name"><span class="field-icon">📅</span>Shipping End</div></td>
+            <td><code>05/28/2025</code></td>
+            <td style="font-size:12.5px;color:var(--muted)">End of the estimated delivery window, same parsing and formatting.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="col-order-box">
+        <div class="col-order-title">📋 Excel paste order</div>
+        <div class="col-order-cells">
+          <span class="col-cell active">Price</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell blank">blank</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">Brand</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell blank">blank</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">Seller</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell blank">blank</span>
+          <span class="col-cell blank">blank</span>
+          <span class="col-cell blank">blank</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">Warehouse</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">FFO</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">Start Date</span>
+          <span class="col-sep">·</span>
+          <span class="col-cell active">End Date</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUPPORTED DOMAINS -->
+<div class="section reveal" id="domains">
+  <div class="section-tag">Domains</div>
+  <h2 class="section-title">Works on every<br>SHEIN region.</h2>
+  <p class="section-body">The extension is registered for all major SHEIN domains. Open any product page on any of these and it just works.</p>
+  <div class="domains-grid reveal">
+    <div class="domain-card"><div class="domain-flag">🇺🇸</div><div class="domain-name">shein.com</div><div class="domain-country">United States</div></div>
+    <div class="domain-card"><div class="domain-flag">🇬🇧</div><div class="domain-name">shein.co.uk</div><div class="domain-country">United Kingdom</div></div>
+    <div class="domain-card"><div class="domain-flag">🇩🇪</div><div class="domain-name">shein.de</div><div class="domain-country">Germany</div></div>
+    <div class="domain-card"><div class="domain-flag">🇫🇷</div><div class="domain-name">shein.fr</div><div class="domain-country">France</div></div>
+    <div class="domain-card"><div class="domain-flag">🇪🇸</div><div class="domain-name">shein.es</div><div class="domain-country">Spain</div></div>
+    <div class="domain-card"><div class="domain-flag">🇮🇹</div><div class="domain-name">shein.it</div><div class="domain-country">Italy</div></div>
+    <div class="domain-card"><div class="domain-flag">🇦🇺</div><div class="domain-name">shein.com.au</div><div class="domain-country">Australia</div></div>
+    <div class="domain-card"><div class="domain-flag">🇨🇦</div><div class="domain-name">shein.ca</div><div class="domain-country">Canada</div></div>
+    <div class="domain-card"><div class="domain-flag">🇲🇽</div><div class="domain-name">shein.com.mx</div><div class="domain-country">Mexico</div></div>
+    <div class="domain-card"><div class="domain-flag">🇧🇷</div><div class="domain-name">shein.com.br</div><div class="domain-country">Brazil</div></div>
+    <div class="domain-card"><div class="domain-flag">🇮🇳</div><div class="domain-name">shein.in</div><div class="domain-country">India</div></div>
+    <div class="domain-card"><div class="domain-flag">🇸🇬</div><div class="domain-name">shein.sg</div><div class="domain-country">Singapore</div></div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<div class="how-wrap" id="how">
+  <div class="how-inner">
+    <div class="reveal">
+      <div class="section-tag">How it works</div>
+      <h2 class="section-title">Four steps.<br>Done.</h2>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title">Install the extension</div>
+          <div class="step-desc">Download the zip, extract it, then load it as an unpacked extension in Chrome. Firefox users can install directly from Firefox Add-ons.</div>
+          <div class="step-code">chrome://extensions → Load unpacked</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title">Open a SHEIN product page</div>
+          <div class="step-desc">Navigate to any product page on any SHEIN regional domain. Let it fully load — give it 2–3 seconds before clicking the extension.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title">Click Scrape Page</div>
+          <div class="step-desc">Open the extension popup and click Scrape Page. All 7 fields appear within seconds — price, brand, seller, warehouse, origin and both shipping dates.</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div>
+          <div class="step-title">Copy for Excel and paste</div>
+          <div class="step-desc">Hit Copy for Excel, click the first cell in your spreadsheet and press Ctrl+V. All fields drop into the right columns automatically.</div>
+          <div class="step-code">Ctrl+V → columns filled instantly</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSTALL -->
+<div class="install-wrap" id="install">
+  <div class="install-inner">
+    <div class="reveal">
+      <div class="section-tag">Install</div>
+      <h2 class="section-title">Get started in<br>under a minute.</h2>
+      <p class="section-body">Available for Chrome and Firefox. Same extension, both browsers.</p>
+    </div>
+    <div class="browser-grid reveal">
+      <a href="https://github.com/Stevegates24/shein-scraper/archive/refs/heads/main.zip" class="browser-card">
+        <div class="browser-emoji">🌐</div>
+        <div class="browser-name">Google Chrome</div>
+        <div class="browser-desc">Download the zip and load as an unpacked extension via <code>chrome://extensions</code>. Developer mode, one click.</div>
+        <div class="browser-arrow">→</div>
+      </a>
+      <a href="https://addons.mozilla.org/en-US/firefox/addon/shein-product-scraper/" class="browser-card">
+        <div class="browser-emoji">🦊</div>
+        <div class="browser-name">Firefox</div>
+        <div class="browser-desc">Install directly from Firefox Add-ons. No developer mode or zip extraction needed.</div>
+        <div class="browser-arrow">→</div>
+      </a>
+    </div>
+    <div class="manual-box reveal">
+      <h3>Manual install (Chrome developer mode)</h3>
+      <ol>
+        <li>Download the <code>.zip</code> from GitHub and unzip it</li>
+        <li>Go to <code>chrome://extensions</code> and enable <strong>Developer Mode</strong> (top right toggle)</li>
+        <li>Click <strong>Load unpacked</strong> and select the unzipped folder</li>
+        <li>Navigate to any SHEIN product page and click the extension icon</li>
+        <li>Click <strong>Scrape Page</strong>, then <strong>Copy for Excel</strong></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    <div class="footer-icon"><img src="icon_32.png" alt="icon"></div>
+    <div>
+      <div class="footer-logo">SHEIN <span>Product Scraper</span></div>
+      <div class="footer-byline">Built by Steve Gates · v1.0</div>
+    </div>
+  </div>
+  <div class="footer-right">
+    <a href="https://github.com/Stevegates24/shein-scraper">GitHub →</a>
+    <p>Not affiliated with SHEIN or Roadget Business Pte. Ltd.</p>
+  </div>
+</footer>
+
+<script>
+  // Scroll reveal
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); } });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+
+  // Step reveal
+  const stepObs = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) { setTimeout(() => e.target.classList.add('visible'), i * 140); stepObs.unobserve(e.target); }
+    });
+  }, { threshold: 0.06 });
+  document.querySelectorAll('.step').forEach(el => stepObs.observe(el));
+
+  // Nav opacity on scroll
+  window.addEventListener('scroll', () => {
+    document.getElementById('mainNav').style.background =
+      window.scrollY > 20 ? 'rgba(7,8,13,0.97)' : 'rgba(7,8,13,0.88)';
+  }, { passive: true });
+</script>
+</body>
+</html>
